@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}
+.mpcodebox{border:1.5px solid #ffd23f;background:rgba(255,210,63,.08);border-radius:14px;padding:12px 14px}.mpctitle{font-weight:900;font-size:17px;color:#ffd23f;margin-bottom:2px}
+</style>
 <title>스킬 레이싱</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -170,6 +172,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #pauseBtn:hover{background:rgba(255,59,79,.55)}
 #pauseNote{color:#ffd23f;font-weight:800;margin-top:8px}
 #err{position:fixed;left:16px;right:16px;bottom:16px;background:#3a0d14;border:1px solid #ff3b4f;border-radius:12px;padding:12px 14px}
+
+.mpcodebox{border:1.5px solid #ffd23f;background:rgba(255,210,63,.08);border-radius:14px;padding:12px 14px}.mpctitle{font-weight:900;font-size:17px;color:#ffd23f;margin-bottom:2px}
 </style>
 
 <canvas id="gl"></canvas>
@@ -231,12 +235,17 @@ button{font:inherit;color:inherit;cursor:pointer}
     <section id="mp" class="mp">
       <h2>멀티플레이 <span id="mpState" class="mpst"></span></h2>
       <div id="mpOut" hidden>
-        <div class="mpgo">
-          <button class="mpbig" id="mpQuick"><b>⚡ 친구랑 같이 달리기</b><span id="mpQuickSub">자동 매칭을 켜면 지금 접속한 사람끼리 알아서 모여요</span></button>
-          <div class="mpside"><b id="mpOnline" class="mpon"></b><label class="mpnick">내 이름<input id="mpNick" maxlength="12" placeholder="닉네임" autocomplete="off"></label></div>
+        <div class="mpcodebox" id="mpCodeBox">
+          <div class="mpctitle">🔑 초대코드로 친구랑 같이 달리기</div>
+          <p class="sub" style="font-size:13px;margin:2px 0 8px">① 한 명이 <b>[코드 만들기]</b>를 누르고 나온 코드를 친구에게 보내요 ② 친구는 코드를 입력하고 <b>[참가]</b>를 눌러요</p>
+          <div class="mprow"><button class="opt mpb" id="mpCreate">코드 만들기</button><span class="mpor">또는</span><input id="mpCode" maxlength="8" placeholder="받은 코드" autocomplete="off"><button class="opt mpb" id="mpJoin">참가</button></div>
         </div>
-        <details class="mpmore" id="mpCodeBox"><summary>초대코드로 우리끼리만 하기</summary>
-          <div class="mprow" style="margin-top:8px"><button class="opt mpb" id="mpCreate">코드 만들기</button><span class="mpor">또는</span><input id="mpCode" maxlength="8" placeholder="받은 코드" autocomplete="off"><button class="opt mpb" id="mpJoin">참가</button></div>
+        <div class="mpgo" style="margin-top:10px">
+          <label class="mpnick">내 이름<input id="mpNick" maxlength="12" placeholder="닉네임" autocomplete="off"></label>
+          <b id="mpOnline" class="mpon"></b>
+        </div>
+        <details class="mpmore" id="mpAutoBox"><summary>코드 없이 아무나랑 자동으로 모이기 (선택)</summary>
+          <div class="mpgo" style="margin-top:8px"><button class="mpbig" id="mpQuick"><b>⚡ 자동 매칭</b><span id="mpQuickSub">누르면 지금 접속한 사람끼리 한 방에 모여요</span></button></div>
         </details>
       </div>
       <div id="mpIn" hidden>
@@ -249,6 +258,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <p class="sub mpwho" id="mpWho" hidden></p>
       <p class="sub" id="mpMsg" style="font-size:13px;margin:6px 0 0"></p>
       <div class="mprow" style="margin-top:8px"><button class="opt mpb" id="mpRetry" hidden>다시 확인</button></div>
+      <details class="mpmore" id="mpDiag"><summary>🔧 연결 기록 (안 될 때 이 화면을 캡처해서 보내주세요)</summary><pre id="mpDiagPre" style="white-space:pre-wrap;font-size:12px;margin:6px 0 0;opacity:.85"></pre></details>
       <details class="mpmore mphelp" id="mpHelp"><summary>❓ 멀티 하는 법</summary>
         <ol>
           <li>같이 할 사람 모두 <b>claude.ai에 로그인한 브라우저</b>로 이 게임 링크를 열어요. <b>게임 주인과 같은 조직(학교·회사) 계정이면 바로 되고</b>, 아니면 게임 주인이 <b>공유 → 사용자 초대</b>에서 친구의 claude.ai 이메일을 추가하고 친구가 초대를 수락해야 해요.</li>
@@ -2760,31 +2770,38 @@ const NET={auto:true,autoAt:0,lastN:0,cdSent:null,resAt:0,knownG:new Set(),tm:-1
  uid:0,evq:[],evId:0,lastEv:0,snap:null,snapAt:0,lastSend:0,goId:'',fs:0,objs:{p:new Map(),z:new Map(),e:new Map()},nick:'',resT:0,lostT:0,hpBand:3,msg:''};
 const PT_CODE=['rocket','frag','barrel','ice'],HZ_CODE=['oil','ice','crack','fire','smoke'],EN_CODE=['ghost','decoy','drones','drone1','hole'];
 NET.ev=function(o){if(!NET.hosting||!NET.racing)return;NET.evq.push(Object.assign({i:++NET.evId},o));if(NET.evq.length>8)NET.evq.shift();};
-try{NET.nick=localStorage.getItem('sr_nick')||'';NET.auto=localStorage.getItem('sr_auto')!=='0';}catch(e){}
-function netSetAuto(on){NET.auto=!!on;try{localStorage.setItem('sr_auto',on?'1':'0');}catch(e){}}
+try{NET.nick=localStorage.getItem('sr_nick')||'';NET.auto=false;try{localStorage.removeItem('sr_auto');}catch(e){}}catch(e){}
+function netSetAuto(on){NET.auto=!!on;} /* 꺼 둔 상태는 저장하지 않아요: 다음에 열면 항상 자동 매칭 켜짐 */
 function netOthers(){return NET.rm?NET.rm.peers().filter(p=>!p.sameTab&&p.presence&&(p.presence.r==='g'||p.presence.r==='h')).length:0;}
 function netAtMenu(){return !$('#menu').hidden&&!NET.racing;}
 if(!NET.nick)NET.nick='드라이버'+Math.floor(Math.random()*90+10);
 /* ---- claude.ai 밖(일반 웹사이트)에서는 기기끼리 직접 연결(WebRTC · PeerJS)로 room과 같은 모양을 만들어요 ----
    방마다 정해진 이름(예: skillracing-k7q2-sr-quick)을 먼저 잡은 사람이 '방장'이 되고, 나머지는 방장에게 연결해요.
    방장이 모두의 presence를 모아서 다시 나눠 줘요. 연결을 시작할 때만 PeerJS 무료 신호 서버를 써요. */
+const BUILD='p57';
+function p2pLog(m){try{NET.dg=NET.dg||[];NET.dg.push(new Date().toTimeString().slice(0,8)+' '+m);if(NET.dg.length>30)NET.dg.shift();const e=document.getElementById('mpDiagPre');if(e)e.textContent='빌드 '+BUILD+' · '+location.host+'\n'+NET.dg.join('\n');}catch(_){}}
 let P2P_LIB=null;
 function p2pLib(){const g=()=>(window.peerjs&&window.peerjs.Peer)||window.Peer;if(g())return Promise.resolve(g());if(P2P_LIB)return P2P_LIB;
  P2P_LIB=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=window.__P2P_SRC||'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
-  sc.onload=()=>{g()?res(g()):rej({code:'nolib'});};sc.onerror=()=>{P2P_LIB=null;rej({code:'nolib'});};document.head.appendChild(sc);});
+  const tmo=setTimeout(()=>{p2pLog('연결 도구 불러오기 시간 초과');P2P_LIB=null;try{sc.remove();}catch(e){}rej({code:'nolib'});},12000);sc.onload=()=>{clearTimeout(tmo);g()?res(g()):rej({code:'nolib'});};sc.onerror=()=>{clearTimeout(tmo);p2pLog('연결 도구(PeerJS)를 불러오지 못했어요 (jsdelivr 막힘?)');P2P_LIB=null;rej({code:'nolib'});};document.head.appendChild(sc);});
  return P2P_LIB;}
 function p2pRoom(){const BASE='skillracing-k7q2';
  return {onPeers(){return ()=>{};},presence(){return Promise.resolve();},peers(){return [];},
-  join(name){return p2pJoin(BASE+'-'+String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''));}};}
-function p2pJoin(hubId){return p2pLib().then(Peer=>new Promise((resolve,reject)=>{
- const opts=Object.assign({debug:0},window.__P2P_OPTS||{});
- const table=new Map(),hs=new Set(),conns=new Map(),lastIn=new Map();let me='',hub=null,isHub=false,peer=null,dead=false,done=false,kaT=0;
+  join(name,o){return p2pJoin(BASE+'-'+String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''),o&&o.only);}};}
+function p2pJoin(hubId,only){return p2pLib().then(Peer=>new Promise((resolve,reject)=>{
+ const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:global.stun.twilio.com:3478'},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
+  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]; /* 같은 와이파이·학교 망에서 직접 연결이 막혀도 중계로 돌아가요(443 포트 포함) */
+ const opts=Object.assign({debug:0,config:{iceServers:ICE,sdpSemantics:'unified-plan'}},window.__P2P_OPTS||{});
+ const table=new Map(),hs=new Set(),conns=new Map(),lastIn=new Map();let sawNo=false,me='',hub=null,isHub=false,peer=null,dead=false,done=false,kaT=0;
  const view=()=>Object.freeze([...table].map(([l,pr])=>Object.freeze({peer:l,presence:Object.freeze(Object.assign({},pr)),isMe:l===me,sameTab:l===me,kind:'viewer',guest:false,by:null})));
  const emit=(joined,left)=>{if(!done||dead)return;const ps=view();for(const h of hs){try{h.fn({peers:ps,joined:joined||[],left:left||[],updated:ps});}catch(e){console.error(e);}}};
  const merge=(l,patch)=>{const o=Object.assign({},table.get(l)||{});for(const k in patch){if(patch[k]===null)delete o[k];else o[k]=patch[k];}table.set(l,o);};
  const send=(c,m)=>{try{if(c&&c.open)c.send(m);}catch(e){}};
  const bcast=(m,skip)=>{for(const [l,c] of conns)if(l!==skip)send(c,m);};
- const kill=()=>{clearInterval(kaT);clearTimeout(to);try{peer&&peer.destroy();}catch(e){}};
+ const recon=()=>{try{if(!dead&&peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}}; /* 신호 서버와 끊기면 계속 다시 붙어요 */
+ const vis=()=>{if(!document.hidden)recon();};document.addEventListener('visibilitychange',vis);addEventListener('online',vis);
+ const kill=()=>{clearInterval(kaT);clearTimeout(to);document.removeEventListener('visibilitychange',vis);removeEventListener('online',vis);try{peer&&peer.destroy();}catch(e){}};
  const fail=code=>{if(dead)return;dead=true;kill();for(const h of [...hs]){try{h.err&&h.err({code,message:code});}catch(e){}}};
  const drop=l=>{if(!conns.has(l))return;const c=conns.get(l);conns.delete(l);lastIn.delete(l);try{c.close();}catch(e){}const had=table.delete(l);bcast({t:'x',l});if(had)emit([],[{peer:l}]);};
  const R={name:hubId,
@@ -2793,33 +2810,36 @@ function p2pJoin(hubId){return p2pLib().then(Peer=>new Promise((resolve,reject)=
   onPeers(fn,err){const h={fn,err};hs.add(h);setTimeout(()=>{if(hs.has(h)&&!dead){const ps=view();try{fn({peers:ps,joined:ps,left:[],updated:[]});}catch(e){console.error(e);}}},0);return ()=>{hs.delete(h);};},
   leave(){dead=true;hs.clear();for(const c of conns.values()){try{c.close();}catch(e){}}kill();return Promise.resolve();},
   connected(){return !dead;},onConnection(){return ()=>{};},emit(){return Promise.resolve();},on(){return ()=>{};}};
- const to=setTimeout(()=>{if(!done){done=true;dead=true;kill();reject({code:'timeout'});}},16000);
+ const to=setTimeout(()=>{if(!done){p2pLog('시간 초과 · 방장 못 찾음='+sawNo);done=true;dead=true;kill();reject({code:only&&sawNo?'noroom':'timeout'});}},only?34000:24000);
+ if(only)setTimeout(()=>{if(!done&&sawNo){p2pLog('방장을 찾지 못함');done=true;dead=true;kill();reject({code:'noroom'});}},14000);
  const ok=()=>{if(done)return;done=true;clearTimeout(to);
-  kaT=setInterval(()=>{const now=Date.now();
-   if(isHub){for(const [l,c] of [...conns]){send(c,{t:'k'});if(now-(lastIn.get(l)||now)>10000)drop(l);}}
-   else{send(hub,{t:'k'});if(now-(lastIn.get('h')||now)>10000)fail('unavailable');}},2000);
+  kaT=setInterval(()=>{const now=Date.now();recon();if(document.hidden){for(const l of [...lastIn.keys()])lastIn.set(l,now);} /* 내 탭이 뒤에 있으면 타이머가 느려져서 끊김 판정을 미뤄요 */
+   if(isHub){for(const [l,c] of [...conns]){send(c,{t:'k'});if(now-(lastIn.get(l)||now)>25000)drop(l);}}
+   else{send(hub,{t:'k'});if(now-(lastIn.get('h')||now)>25000)fail('unavailable');}},2000);
   resolve(R);};
  const asHub=()=>{if(done)return;peer=new Peer(hubId,opts);
-  peer.on('open',()=>{if(done)return;isHub=true;me='0';table.set(me,{});ok();});
+  peer.on('open',()=>{if(done)return;p2pLog('신호 서버 연결됨 · 방장 자리 잡음');isHub=true;me='0';table.set(me,{});ok();});
   peer.on('connection',c=>{const l='1'+c.peer;
    c.on('open',()=>{if(dead){try{c.close();}catch(e){}return;}conns.set(l,c);lastIn.set(l,Date.now());if(!table.has(l))table.set(l,{});send(c,{t:'hi',you:l,all:[...table]});bcast({t:'j',l},l);emit([{peer:l}],[]);});
    c.on('data',m=>{lastIn.set(l,Date.now());if(!m||typeof m!=='object')return;if(m.t==='p'&&m.p&&typeof m.p==='object'&&conns.has(l)){merge(l,m.p);bcast({t:'p',l,p:m.p},l);emit();}});
    c.on('close',()=>drop(l));c.on('error',()=>drop(l));});
-  peer.on('error',e=>{const t=e&&e.type;if(t==='unavailable-id'&&!done){try{peer.destroy();}catch(_){}asGuest();}else if(!done&&t!=='peer-unavailable'){done=true;dead=true;kill();reject({code:t||'error'});}});
-  peer.on('disconnected',()=>{try{if(!dead&&!peer.destroyed)peer.reconnect();}catch(e){}});};
+  peer.on('error',e=>{const t=e&&e.type;p2pLog('오류(방장 시도): '+t);if(t==='unavailable-id'&&!done){try{peer.destroy();}catch(_){}asGuest();}else if(!done&&t!=='peer-unavailable'){done=true;dead=true;kill();reject({code:t||'error'});}});
+  peer.on('disconnected',()=>{setTimeout(recon,800);});};
  const asGuest=()=>{if(done)return;peer=new Peer(undefined,opts);
-  peer.on('open',()=>{if(done)return;const c=peer.connect(hubId,{reliable:true,serialization:'json'});hub=c;
+  let tries=0,redial=0;const dial=()=>{if(done||dead)return;const c=peer.connect(hubId,{reliable:true,serialization:'json'});hub=c;
+   setTimeout(()=>{try{const pc=c.peerConnection;if(pc)pc.addEventListener('iceconnectionstatechange',()=>p2pLog('연결 상태: '+pc.iceConnectionState));}catch(e){}},50);
+   setTimeout(()=>{if(!done&&!dead&&hub===c){p2pLog('8초 동안 연결 안 됨 · 다시 시도('+(redial+1)+')');try{c.close();}catch(e){}if(++redial<4)dial();}},8000);
    c.on('data',m=>{lastIn.set('h',Date.now());if(!m||typeof m!=='object')return;
-    if(m.t==='hi'&&Array.isArray(m.all)){me=String(m.you);table.clear();for(const e of m.all)if(Array.isArray(e)&&e[1]&&typeof e[1]==='object')table.set(String(e[0]),e[1]);if(!table.has(me))table.set(me,{});ok();emit();}
+    if(m.t==='hi'&&Array.isArray(m.all)){p2pLog('방장과 직접 연결됨');me=String(m.you);table.clear();for(const e of m.all)if(Array.isArray(e)&&e[1]&&typeof e[1]==='object')table.set(String(e[0]),e[1]);if(!table.has(me))table.set(me,{});ok();emit();}
     else if(m.t==='p'&&m.p&&typeof m.p==='object'){merge(String(m.l),m.p);emit();}
     else if(m.t==='j'){const l=String(m.l);if(!table.has(l))table.set(l,{});emit([{peer:l}],[]);}
     else if(m.t==='x'){const l=String(m.l);if(table.delete(l))emit([],[{peer:l}]);}});
-   c.on('close',()=>{if(done)fail('unavailable');});c.on('error',()=>{if(done)fail('unavailable');});});
-  peer.on('error',e=>{const t=e&&e.type;if(done)return;
-   if(t==='peer-unavailable'){try{peer.destroy();}catch(_){}setTimeout(asHub,300+Math.random()*900);} /* 방장 자리가 방금 비었어요: 다시 잡아 봐요 */
+   c.on('close',()=>{if(done)fail('unavailable');});c.on('error',()=>{if(done)fail('unavailable');});};peer.on('open',()=>{p2pLog('신호 서버 연결됨 · 방장 찾는 중');dial();});
+  peer.on('error',e=>{const t=e&&e.type;p2pLog('오류(참가): '+t);if(done)return;
+   if(t==='peer-unavailable'){sawNo=true;if(only){ /* 코드로 들어가는 사람은 절대 혼자 새 방을 만들지 않고, 방장을 계속 찾아봐요 */if(++tries>=10){done=true;dead=true;kill();reject({code:'noroom'});}else setTimeout(dial,1500);}else{try{peer.destroy();}catch(_){}setTimeout(asHub,300+Math.random()*900);}} /* 방장 자리가 방금 비었어요: 다시 잡아 봐요 */
    else{done=true;dead=true;kill();reject({code:t||'error'});}});
-  peer.on('disconnected',()=>{try{if(!dead&&!peer.destroyed)peer.reconnect();}catch(e){}});};
- asHub();
+  peer.on('disconnected',()=>{setTimeout(recon,800);});};
+ only?asGuest():asHub(); /* 코드로 들어가는 사람은 방장 자리를 잡지 않고 바로 방장을 찾아가요 */
 }));}
 NET.mode=(window.claude&&typeof window.claude.use==='function')?'claude':'p2p';netHelpMode();
 async function netProbe(){ // claude.ai가 이 화면에 방을 열어 줬는지, 이 계정을 알아보는지 확인
@@ -2865,9 +2885,8 @@ function netBlockedText(){ // 멀티가 막힌 이유를 정확히
  else why='claude.ai가 이 화면을 이 게임에 초대된 사람으로 확인하지 못했어요. ① claude.ai에 로그인했는지 ② 로그인한 이메일이 초대받은 이메일과 같은지 ③ 초대 메일을 수락했는지 확인하고 [다시 확인]을 눌러 주세요. (게임 주인과 같은 조직 계정이면 초대 없이도 돼요)';
  return '지금은 혼자 하기만 돼요. '+why+' [진단: 방='+(c||'없음')+' · 계정='+(NET.me?(known?'확인됨':'미확인'):'없음')+']';}
 function netHelpMode(){const hp=$('#mpHelp');if(!hp)return;const ol=hp.querySelector('ol'),pp=hp.querySelector('p');
- if(NET.mode==='p2p'){if(ol)ol.innerHTML='<li><b>이 페이지 링크를 친구에게 보내면 끝!</b> 로그인도, 가입도 필요 없어요.</li><li>링크를 열면 <b>자동으로 같은 방</b>에 모여요. 먼저 온 사람이 <b>호스트</b>예요.</li><li>2명 이상 모이면 <b>15초 뒤 자동 출발</b>해요. 호스트는 그 사이 모드·맵을 바꾸거나 [멀티 출발]로 바로 시작할 수 있고, 참가자는 차를 골라요. 경기가 끝나면 다음 경기도 자동으로 이어져요.</li>';
-  if(pp)pp.textContent='기기끼리 직접 연결해요(연결을 시작할 때만 무료 연결 서버를 거쳐요). 학교·회사 와이파이에서 안 되면 휴대폰 데이터로 해 보세요. 혼자 하고 싶으면 [혼자 하기], 우리끼리만 하려면 ‘초대코드로 우리끼리만 하기’를 써요.';}
- else if(pp)pp.textContent='멀티 칸에 ‘내 계정: … ✓’가 보이면 연결된 거예요. ‘혼자 하기만 돼요’가 보이면 claude.ai가 이 계정을 아직 초대받은 사람으로 보지 않는 거예요(링크만 받았거나 로그인하지 않은 사람은 게임은 열려도 멀티는 안 돼요). 이건 claude.ai 보안 규칙이라 게임에서 바꿀 수 없어요. 누구나 링크만으로 같이 하려면 게임 사이트(itch.io 등)에 올린 링크를 써요. 혼자 하고 싶으면 [혼자 하기]로 자동 매칭을 꺼요.';}
+ if(NET.mode==='p2p'){if(ol)ol.innerHTML='<li>한 명이 <b>[코드 만들기]</b>를 눌러요. 나온 <b>5글자 코드</b>를 카톡 등으로 친구에게 보내요.</li><li>친구는 <b>같은 게임 링크</b>를 열고 <b>받은 코드</b>를 입력한 뒤 <b>[참가]</b>를 눌러요. 로그인도 가입도 필요 없어요.</li><li>모이면 호스트가 [멀티 출발]을 눌러 시작해요. 참가자는 차를 골라요.</li>';
+  if(pp)pp.textContent='기기끼리 직접 연결해요. 학교·회사 와이파이에서 안 되면 휴대폰 데이터로 해 보세요. 두 사람이 꼭 같은 주소의 게임 링크를 열어야 해요.';} else if(pp)pp.textContent='멀티 칸에 ‘내 계정: … ✓’가 보이면 연결된 거예요. ‘혼자 하기만 돼요’가 보이면 claude.ai가 이 계정을 아직 초대받은 사람으로 보지 않는 거예요(링크만 받았거나 로그인하지 않은 사람은 게임은 열려도 멀티는 안 돼요). 이건 claude.ai 보안 규칙이라 게임에서 바꿀 수 없어요. 누구나 링크만으로 같이 하려면 게임 사이트(itch.io 등)에 올린 링크를 써요. 혼자 하고 싶으면 [혼자 하기]로 자동 매칭을 꺼요.';}
 addEventListener('pagehide',()=>{try{if(NET.rm)NET.rm.leave();}catch(e){}}); /* 창을 닫으면 바로 방에서 나가요: 남은 사람이 곧바로 새 호스트를 정해요 */
 function netMsg(t){NET.msg=t||'';const m=$('#mpMsg');if(m)m.textContent=NET.msg;}
 function netCodeGen(){const A='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s;}
@@ -2875,11 +2894,11 @@ async function netJoin(code,host){
  if(!NET.room){netMsg('이 화면에서는 멀티를 쓸 수 없어요');return;}
  code=String(code||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);if(code.length<3){netMsg('초대코드를 확인해 주세요');return;}
  netMsg('방에 들어가는 중…');
- try{const rm=await NET.room.join('sr-'+code);NET.rm=rm;NET.code=code;NET.role=host?'host':'guest';NET.inputs={};NET.goId='';NET.hostPeer='';
+ try{const rm=await NET.room.join('sr-'+code,NET.mode==='p2p'?{only:!host&&!NET.quick}:undefined);NET.rm=rm;NET.code=code;NET.role=host?'host':'guest';NET.inputs={};NET.goId='';NET.hostPeer='';
   rm.onPeers(netPeers,e=>{if(NET.rm!==rm)return;const wasQ=NET.quick;netAbort('연결이 끊겼어요');netLeave();if(wasQ&&NET.auto)setTimeout(()=>{if(NET.auto&&!NET.rm)netQuick();},700+Math.random()*1500);});
   await netPresence({go:null,snap:null});netMsg('');netUI();netLobbySync();}
- catch(e){NET.rm=null;NET.role=null;NET.quick=false;netMsg(e&&e.code==='not_permitted'?'방에 들어갈 권한이 없어요. 게임 주인에게 이메일 초대를 받아야 해요 (아래 ‘멀티 하는 법’)':e&&e.code==='nolib'?'연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요':NET.mode==='p2p'?'연결하지 못했어요. 잠시 뒤 다시 해 보세요 (학교·회사 와이파이라면 휴대폰 데이터로 해 보세요)':'방에 들어가지 못했어요. 잠시 뒤 다시 해 보세요');netUI();}}
-async function netQuick(){if(NET.rm&&NET.quick)return;if(NET.busyJoin)return;if(NET.rm)await netLeave();NET.quick=true;NET.qT=0;NET.busyJoin=true;try{await netJoin('quick',false);}finally{NET.busyJoin=false;}
+ catch(e){NET.rm=null;NET.role=null;NET.quick=false;netMsg(e&&e.code==='not_permitted'?'방에 들어갈 권한이 없어요. 게임 주인에게 이메일 초대를 받아야 해요 (아래 ‘멀티 하는 법’)':e&&e.code==='nolib'?'연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요':e&&e.code==='noroom'?'그 코드의 방을 못 찾았어요. 코드를 다시 확인하고, 방장이 게임 화면을 켜 둔 상태인지 확인해 주세요':NET.mode==='p2p'?'연결하지 못했어요. 잠시 뒤 다시 해 보세요 (학교·회사 와이파이라면 휴대폰 데이터로 해 보세요)':'방에 들어가지 못했어요. 잠시 뒤 다시 해 보세요');netUI();}}
+async function netQuick(){if(NET.rm&&NET.quick)return;if(NET.busyJoin&&Date.now()-(NET.busyAt||0)<22000)return;if(NET.rm)await netLeave();NET.quick=true;NET.qT=0;NET.busyJoin=true;NET.busyAt=Date.now();const myAt=NET.busyAt;try{await Promise.race([netJoin('quick',false),new Promise(r=>setTimeout(r,22000))]);}finally{if(NET.busyAt===myAt)NET.busyJoin=false;}
  if(!NET.rm){NET.qTry=(NET.qTry||0)+1;if(NET.auto&&NET.mode==='p2p'&&NET.qTry<40){netMsg('같이 할 사람을 찾는 중… (연결 다시 시도 '+NET.qTry+')');setTimeout(()=>{if(NET.auto&&!NET.rm)netQuick();},2500+Math.random()*2000);}return;}NET.qTry=0;clearInterval(NET.qTimer);NET.qTimer=setInterval(netQuickCheck,500);}
 function netQuickCheck(){ // 빠른 매칭: 호스트가 없으면 이름순 첫 사람이 호스트, 둘이면 한 명만 남겨요
  if(!NET.quick||!NET.rm||NET.racing)return;const ps=NET.rm.peers(),me=ps.find(p=>p.sameTab);if(me)NET.myPeer=me.peer;if(!NET.myPeer)return;
@@ -2898,13 +2917,13 @@ function netPeers(ch){
  if(NET.quick)netQuickCheck();
  if(NET.role==='guest'){const host=ps.find(p=>!p.sameTab&&p.presence&&p.presence.r==='h');if(host){NET.hostPeer=host.peer;netOnHost(host.presence);}}
  if(NET.role==='host'){for(const p of ps){if(p.sameTab||!p.presence||p.presence.r!=='g')continue;if(!NET.knownG.has(p.peer)){NET.knownG.add(p.peer);if(NET.quick&&!NET.racing&&$('#menu').hidden&&!demo)toast(String(p.presence.n||'친구').slice(0,12)+' 님이 들어왔어요! ❚❚ → 메뉴로 가면 같이 달려요','#31e0ff',true);}const pr=p.presence,I=NET.inputs[p.peer]||(NET.inputs[p.peer]={});
-   I.inp=Array.isArray(pr.inp)?pr.inp:[0,0,0];I.fs=pr.fs|0;I.as=!!pr.as;}
+   I.inp=Array.isArray(pr.inp)?pr.inp:[0,0,0];I.fs=pr.fs|0;I.as=!!pr.as;I.t=pr.t|0;}
   for(const p of ch.left){delete NET.inputs[p.peer];if(NET.racing)for(const c of cars)if(c.remote===p.peer){c.remote=null;feedPush((c.nick||c.def.name)+' 연결 끊김 · AI가 운전','#a9adbd');}}}
  if(!NET.racing)netUI();}
 function netOnHost(pr){ // 참가자: 호스트가 보낸 것 받기
  if(pr.go&&pr.go.id&&pr.go.id!==NET.goId){NET.goId=pr.go.id;netStartGuest(pr.go);}
  else if(!pr.go&&NET.racing&&NET.guest){netAbort('호스트가 경기를 끝냈어요');}
- if(pr.snap&&NET.racing&&NET.guest){NET.snap=pr.snap;NET.snapAt=performance.now();}
+ if(pr.snap&&NET.racing&&NET.guest){if(pr.snap!==NET.snap){const t0=pr.snap.ak&&pr.snap.ak[NET.myPeer];if(t0){const r=performance.now()-t0;if(r>0&&r<2000)NET.rtt=NET.rtt?NET.rtt*.85+r*.15:r;}}NET.snap=pr.snap;NET.snapAt=performance.now();}
  NET.lob=pr.lob||null;
  if(NET.quick&&!NET.racing&&$('#menu').hidden&&!demo&&pr.cd&&pr.cd!==NET.cdSeen&&(pr.cd===10||pr.cd===5||pr.cd===3)){NET.cdSeen=pr.cd;toast('⏱ '+pr.cd+'초 뒤 같이 달리기 시작!','#31e0ff',true);}}
 function netSlots(humans,NC,aiTeams){ // 사람 + AI를 출발 자리에 배치 (시간·속도 스킬 차는 뒤쪽, 싱글과 같은 규칙)
@@ -2958,7 +2977,8 @@ function netSnap(maxB){const R=Math.round;maxB=maxB||3300;
   if(e.type==='drones')return [id(e),k,e.target?e.target.slot:0,R(e.age*100),o];
   if(e.type==='hole')return [id(e),k,R(e.x),R(e.y),R(e.t*10),R(e.max*10),R(e.R||210),o];
   return [id(e),k,R(e.x),R(e.y),R((e.a||0)*100),o];});
- const sn={g:[state==='count'?0:1,R(countT*100),R(raceT*100),R(rewindFx*100),R(skipFx*100)],ts:timeStop?[timeStop.owner.slot,R(timeStop.t*100),R(timeStop.max*100)]:0,c:cs,p:ps,z:zs,e:es,v:NET.evq.slice(-5)};
+ const ak={};for(const k in NET.inputs){const I=NET.inputs[k];if(I&&I.t)ak[k]=I.t;}
+ const sn={ak,g:[state==='count'?0:1,R(countT*100),R(raceT*100),R(rewindFx*100),R(skipFx*100)],ts:timeStop?[timeStop.owner.slot,R(timeStop.t*100),R(timeStop.max*100)]:0,c:cs,p:ps,z:zs,e:es,v:NET.evq.slice(-5)};
  let n=jb(JSON.stringify(sn));while(n>maxB&&(sn.z.length||sn.v.length>1||sn.p.length>6||sn.e.length>6)){if(sn.z.length)sn.z=sn.z.slice(Math.ceil(sn.z.length/3));else if(sn.v.length>1)sn.v=sn.v.slice(1);else if(sn.p.length>6)sn.p=sn.p.slice(-6);else sn.e=sn.e.slice(-6);n=jb(JSON.stringify(sn));} // 4KiB 안으로(바이트 기준)
  return sn;}
 function netHostTick(){if(!NET.hosting||!NET.racing||!NET.rm)return;const now=performance.now();if(now-NET.lastSend<50)return;NET.lastSend=now;NET.rm.presence({snap:netSnap(netPresRoom())}).catch(e=>{if(e&&e.code==='invalid_argument')NET.pad=Math.min(1500,(NET.pad||0)+250);});}
@@ -2978,9 +2998,14 @@ function netClientStep(dt){
   if(state==='count'){const b=Math.ceil(countT),a2=Math.ceil(g[1]/100);if(a2!==b&&a2>0&&a2<=3)SND.beep(440);}
   countT=g[1]/100;raceT=g[2]/100+(state==='count'?0:age);rewindFx=g[3]/100;skipFx=g[4]/100;
   timeStop=sn.ts&&cars[sn.ts[0]]?{owner:cars[sn.ts[0]],t:sn.ts[1]/100,max:sn.ts[2]/100}:null;
-  (sn.c||[]).forEach((v,i)=>{const c=cars[i];if(!c)return;const a=v[2]/1000,sp=v[3],tx=v[0]+Math.cos(a)*sp*age*SPD,ty=v[1]+Math.sin(a)*sp*age*SPD;
-   if(!c._net||Math.hypot(tx-c.x,ty-c.y)>300){c.x=tx;c.y=ty;c.a=a;}else{const k=1-Math.exp(-dt*14);c.x+=(tx-c.x)*k;c.y+=(ty-c.y)*k;c.a+=angDiff(c.a,a)*k;}
-   c._net=1;c.vx=Math.cos(a)*sp;c.vy=Math.sin(a)*sp;c.steer=v[4]/100;const b=v[5],s=c.st;
+  (sn.c||[]).forEach((v,i)=>{const c=cars[i];if(!c)return;const a=v[2]/1000,sp=v[3],b=v[5];
+   /* 내 차는 내 화면에서 바로 움직이고(예측), 호스트가 보낸 위치로는 살짝만 맞춰요 → 인터넷이 느려도 핸들이 바로 반응해요 */
+   const pred=c===player&&NET.pred!==false&&state==='race'&&c._net&&!(b&(1|2|4|8|16|32|64|128|256|512|1024|8192|32768|65536|131072|262144))&&!v[13];
+   if(pred){const ag=Math.min(.3,age+(NET.rtt||0)/2000);NET.pt={x:v[0]+Math.cos(a)*sp*ag*SPD,y:v[1]+Math.sin(a)*sp*ag*SPD,a,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp};c._pred=1;}
+   else{if(c===player){NET.pt=null;c._pred=0;}const tx=v[0]+Math.cos(a)*sp*age*SPD,ty=v[1]+Math.sin(a)*sp*age*SPD;
+    if(!c._net||Math.hypot(tx-c.x,ty-c.y)>300){c.x=tx;c.y=ty;c.a=a;}else{const k=1-Math.exp(-dt*14);c.x+=(tx-c.x)*k;c.y+=(ty-c.y)*k;c.a+=angDiff(c.a,a)*k;}
+    c.vx=Math.cos(a)*sp;c.vy=Math.sin(a)*sp;c.steer=v[4]/100;}
+   c._net=1;const s=c.st;
    s.stun=b&1?.5:0;s.spin=b&2?.5:0;s.frozen=b&4?.5:0;s.air=b&8?Math.max(.01,v[6]/100):0;c.airMax=1;s.flip=b&16?.5:0;s.held=b&32?.5:0;s.hidden=b&64?.5:0;s.balloon=b&128?.5:0;s.grav=b&256?.5:0;s.charged=b&512?.5:0;s.attached=b&1024?.5:0;
    c.boost=b&2048?1:0;c.rboost=b&4096?1:0;c.balloonRide=b&8192?1:0;c.ghostly=b&16384?1:0;c.lanePit=!!(b&32768);c.dnf=!!(b&131072);c.gone=!!(b&262144);c.brk=!!(b&524288);c.finished=!!(b&65536);
    c.hp=v[7];c.wear=v[8]/100;c.cd=v[9]/10;c.prog=v[10];c.progF=v[10]+v[11]/100;c.finishT=c.dnf?1e9:v[12]/100;c.pitTot=1;c.pitT=v[13]/100;c.idx=v[14];c.off=v[15];c.pitK=v[16];c.pitId=v[17];});
@@ -3003,7 +3028,10 @@ function netClientStep(dt){
   const band=player.hp<=0?0:player.hp<=20?1:player.hp<=50?2:3;if(band<NET.hpBand){if(band===2)toast('차체 50 이하! 속도가 줄어요','#ffd23f');else if(band===1)toast('차체 위험! PIT에서 수리하세요','#ff3b4f',true);}NET.hpBand=band;
   const i=(player.finished||state==='count')?{thr:0,brake:false,str:0}:playerInput();
   if(consume('KeyE')&&state==='race'&&!player.finished){if(player.cd<=0&&!player.lanePit){NET.fs++;startCut(player,skillView(player));}else if(player.lanePit)toast('피트 안에선 스킬을 못 써요','#a9adbd');else toast('스킬 쿨 '+Math.ceil(player.cd)+'초 남음','#a9adbd');}
-  NET.rm.presence({inp:[i.thr,i.brake?1:0,Math.round(i.str*100)],fs:NET.fs,as:sel.assist!=='off'?1:0}).catch(()=>{});
+  NET.rm.presence({inp:[i.thr,i.brake?1:0,Math.round(i.str*100)],fs:NET.fs,as:sel.assist!=='off'?1:0,t:Math.round(performance.now())}).catch(()=>{});
+  if(NET.pt&&player._pred&&state==='race'&&!player.finished){updateCar(player,dt*SPD,i);const t=NET.pt,e=Math.hypot(t.x-player.x,t.y-player.y);
+   if(e>260){player.x=t.x;player.y=t.y;player.a=t.a;player.vx=t.vx;player.vy=t.vy;}
+   else{const k=1-Math.exp(-dt*(e>60?6:3.5));player.x+=(t.x-player.x)*k;player.y+=(t.y-player.y)*k;player.a+=angDiff(player.a,t.a)*k;player.vx+=(t.vx-player.vx)*k*.6;player.vy+=(t.vy-player.vy)*k*.6;}}
   if(player.finished&&!NET.resT){NET.resT=1;toast(player.dnf?'차가 망가졌어요! 리타이어':player.rank+'등으로 완주!',player.dnf?'#ff3b4f':'#ffd23f',true);setTimeout(()=>{if(NET.guest&&NET.racing)showResults();},2800);}}
  for(const k in pressed)pressed[k]=false;}
 function netClientFx(h){ // 참가자 화면용 효과(불꽃·연기·흔적)
