@@ -648,7 +648,7 @@ const tourOn=!demo&&cfg.team==='tour';
  raceMode=demo?'solo':(tourOn?'g20':(cfg.team||'solo'));const NC=tourOn?[20,14,8][TOUR.round]:(raceMode==='g20'?20:8);gridF1=NC>8;
  const fixedL=tourOn&&cfg.tour&&cfg.tour.order?cfg.tour.order.map(d=>({d,me:d===TOUR.car})):cfg.fixed; /* 2·3라운드: 앞 판 순위 그대로 출발(1등이 폴) */
  cars=[];
- if(fixedL){fixedL.slice(0,NC).forEach((f,s)=>{const c=makeCar(CARS[f.d]||CARS[0],s,!!f.me);if(f.remote)c.remote=f.remote;if(f.nick)c.nick=String(f.nick).slice(0,12);if(f.team!=null&&f.team>=0)c.tmFix=f.team;cars.push(c);});} // 멀티: 호스트가 정한 자리 그대로
+ if(fixedL){fixedL.slice(0,NC).forEach((f,s)=>{const c=makeCar(CARS[f.d]||CARS[0],s,!!f.me);if(f.remote){c.remote=f.remote;c._fs=0;}if(f.nick)c.nick=String(f.nick).slice(0,12);if(f.team!=null&&f.team>=0)c.tmFix=f.team;cars.push(c);});} // 멀티: 호스트가 정한 자리 그대로
  else{
 const slots=new Array(NC).fill(null),bs=backStart(NC),pDef=demo?null:CARS[cfg.car];
  let pSlot=(pDef&&cfg.grid&&cfg.grid!=='rand')?clamp((cfg.grid|0)-1,0,NC-1):-1;
@@ -2707,8 +2707,8 @@ function drawAnnounce(){if(!announces.length)return;const sm=W<700;let y=sm?70:8
 
 /* ================= 루프 ================= */
 let last=performance.now(),realT=0,lastRdt=0;
-function frame(now){
- const raw=Math.min(.5,Math.max(0,(now-last)/1000)),rdt=Math.min(.05,raw);last=now;realT+=rdt;lastRdt=rdt;
+function frame(now,background=false){
+ const raw=Math.min(.5,Math.max(0,(now-last)/1000)),rdt=background?raw:Math.min(.05,raw);last=now;realT+=rdt;lastRdt=rdt;
  if(GFX.auto&&!GFX.done&&demo&&T){GFX.skip-=raw;if(GFX.skip<0){GFX.acc+=raw;GFX.n++;if(GFX.acc>3){GFX.done=true;if(GFX.acc/GFX.n>1/38){GFX.hi=false;G3.setGfx();}try{refresh();}catch(e){}}}} // 메뉴 배경 레이스가 38fps 밑이면 가볍게
  let scale=1;
  if(cut){cut.t+=rdt;if(cut.t<.5)scale=.12;if(cut.t>cut.dur)cut=null;}
@@ -2727,12 +2727,21 @@ function frame(now){
   for(const t of toasts)t.t-=rdt;toasts=toasts.filter(t=>t.t>0);
   if(player){if(player.slip>.2&&state==='race'&&SND.gate('skid',.16))SND.noise(.18,1500+Math.random()*900,Math.min(.07,.025+player.slip*.03),3,'bandpass');const fpS=VIEW.mode===2&&!demo;SND.engine(hyp(player.vx,player.vy),!paused&&(state==='race'||state==='count'||state==='done'),player.acc,player.rpm,player.gear,fpS);
    if((player.shiftN||0)!==SND._sn){if(SND._sn!==undefined&&state==='race')SND.shift(fpS);SND._sn=player.shiftN||0;}if((player.downN||0)!==SND._dn){if(SND._dn!==undefined&&state==='race'&&Math.random()<.5)SND.pop(fpS);SND._dn=player.downN||0;}}else SND.engine(0,false);SND.crowdTick(realT);
+  if(background)return;
   if(T){G3.updateCam(rdt);G3.render();}
   if(garageVis&&!$('#menu').hidden)G3.scTick(rdt);
   renderHUD();
  }catch(err){console.error(err);}
- requestAnimationFrame(frame);
+ if(!background)requestAnimationFrame(frame);
 }
+let hiddenHostClock=0;
+function syncHostClock(){
+ clearInterval(hiddenHostClock);
+ if(document.hidden&&NET.hosting&&NET.racing){
+  hiddenHostClock=setInterval(()=>{if(document.hidden&&NET.hosting&&NET.racing)frame(performance.now(),true);},50);
+ }
+}
+document.addEventListener('visibilitychange',syncHostClock);
 
 /* ================= 화면 흐름 ================= */
 function startDemo(mi){diffKey='high';startRace({map:mi||0,diff:'high',demo:true});}
@@ -2740,7 +2749,7 @@ function togglePause(){const open=$('#pause').hidden;$('#pause').hidden=!open;pa
 function canPause(){return !demo&&(state==='count'||state==='race'||state==='done')&&$('#result').hidden&&$('#menu').hidden;}
 $('#pauseBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();});
 $('#pauseBtn').addEventListener('click',e=>{e.preventDefault();if(canPause()&&$('#pause').hidden)togglePause();});
-addEventListener('blur',()=>{if(canPause()&&!NET.racing&&!paused&&state!=='done')togglePause();}); /* 다른 창·탭을 누르면 자동으로 멈춤 */
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;for(const k in pressed)pressed[k]=false;if(canPause()&&!NET.racing&&!paused&&state!=='done')togglePause();}); /* 다른 창·탭을 누르면 자동으로 멈춤 */
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&canPause()&&!NET.racing&&!paused&&state!=='done')togglePause();});
 const TOUR_CUT=[14,8,1],TOUR_NAME=['1라운드 (20대)','2라운드 (14대)','결승 (8대)'];
 function tourResults(){ // 토너먼트: 진출·탈락 표시와 다음 판 준비
@@ -2805,20 +2814,19 @@ if(!NET.nick)NET.nick='드라이버'+Math.floor(Math.random()*90+10);
 /* ---- claude.ai 밖(일반 웹사이트)에서는 기기끼리 직접 연결(WebRTC · PeerJS)로 room과 같은 모양을 만들어요 ----
    방마다 정해진 이름(예: skillracing-k7q2-sr-quick)을 먼저 잡은 사람이 '방장'이 되고, 나머지는 방장에게 연결해요.
    방장이 모두의 presence를 모아서 다시 나눠 줘요. 연결을 시작할 때만 PeerJS 무료 신호 서버를 써요. */
-const BUILD='p57';
+const BUILD='p58';
 function p2pLog(m){try{NET.dg=NET.dg||[];NET.dg.push(new Date().toTimeString().slice(0,8)+' '+m);if(NET.dg.length>30)NET.dg.shift();const e=document.getElementById('mpDiagPre');if(e)e.textContent='빌드 '+BUILD+' · '+location.host+'\n'+NET.dg.join('\n');}catch(_){}}
 let P2P_LIB=null;
 function p2pLib(){const g=()=>(window.peerjs&&window.peerjs.Peer)||window.Peer;if(g())return Promise.resolve(g());if(P2P_LIB)return P2P_LIB;
- P2P_LIB=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=window.__P2P_SRC||'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+ P2P_LIB=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=window.__P2P_SRC||'./peerjs.min.js';
   const tmo=setTimeout(()=>{p2pLog('연결 도구 불러오기 시간 초과');P2P_LIB=null;try{sc.remove();}catch(e){}rej({code:'nolib'});},12000);sc.onload=()=>{clearTimeout(tmo);g()?res(g()):rej({code:'nolib'});};sc.onerror=()=>{clearTimeout(tmo);p2pLog('연결 도구(PeerJS)를 불러오지 못했어요 (jsdelivr 막힘?)');P2P_LIB=null;rej({code:'nolib'});};document.head.appendChild(sc);});
  return P2P_LIB;}
 function p2pRoom(){const BASE='skillracing-k7q2';
  return {onPeers(){return ()=>{};},presence(){return Promise.resolve();},peers(){return [];},
-  join(name,o){return p2pJoin(BASE+'-'+String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''),o&&o.only);}};}
-function p2pJoin(hubId,only){return p2pLib().then(Peer=>new Promise((resolve,reject)=>{
- const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:global.stun.twilio.com:3478'},
-  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
-  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]; /* 같은 와이파이·학교 망에서 직접 연결이 막혀도 중계로 돌아가요(443 포트 포함) */
+  join(name,o){return p2pJoin(BASE+'-'+String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''),o||{});}};}
+function p2pJoin(hubId,{only=false,quick=false}){return p2pLib().then(Peer=>new Promise((resolve,reject)=>{
+ // Keep unavailable relay hosts out of ICE gathering. A deployment can supply its own TURN service.
+ const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
  const opts=Object.assign({debug:0,config:{iceServers:ICE,sdpSemantics:'unified-plan'}},window.__P2P_OPTS||{});
  const table=new Map(),hs=new Set(),conns=new Map(),lastIn=new Map();let sawNo=false,me='',hub=null,isHub=false,peer=null,dead=false,done=false,kaT=0;
  const view=()=>Object.freeze([...table].map(([l,pr])=>Object.freeze({peer:l,presence:Object.freeze(Object.assign({},pr)),isMe:l===me,sameTab:l===me,kind:'viewer',guest:false,by:null})));
@@ -2830,7 +2838,7 @@ function p2pJoin(hubId,only){return p2pLib().then(Peer=>new Promise((resolve,rej
  const vis=()=>{if(!document.hidden)recon();};document.addEventListener('visibilitychange',vis);addEventListener('online',vis);
  const kill=()=>{clearInterval(kaT);clearTimeout(to);document.removeEventListener('visibilitychange',vis);removeEventListener('online',vis);try{peer&&peer.destroy();}catch(e){}};
  const fail=code=>{if(dead)return;dead=true;kill();for(const h of [...hs]){try{h.err&&h.err({code,message:code});}catch(e){}}};
- const drop=l=>{if(!conns.has(l))return;const c=conns.get(l);conns.delete(l);lastIn.delete(l);try{c.close();}catch(e){}const had=table.delete(l);bcast({t:'x',l});if(had)emit([],[{peer:l}]);};
+ const drop=(l,expected)=>{if(!conns.has(l)||(expected&&conns.get(l)!==expected))return;const c=conns.get(l);conns.delete(l);lastIn.delete(l);try{c.close();}catch(e){}const had=table.delete(l);bcast({t:'x',l});if(had)emit([],[{peer:l}]);};
  const R={name:hubId,
   presence(patch){if(dead||!patch||typeof patch!=='object')return Promise.resolve();merge(me,patch);if(isHub)bcast({t:'p',l:me,p:patch});else send(hub,{t:'p',p:patch});emit();return Promise.resolve();},
   peers(){return view();},
@@ -2838,7 +2846,7 @@ function p2pJoin(hubId,only){return p2pLib().then(Peer=>new Promise((resolve,rej
   leave(){dead=true;hs.clear();for(const c of conns.values()){try{c.close();}catch(e){}}kill();return Promise.resolve();},
   connected(){return !dead;},onConnection(){return ()=>{};},emit(){return Promise.resolve();},on(){return ()=>{};}};
  const to=setTimeout(()=>{if(!done){p2pLog('시간 초과 · 방장 못 찾음='+sawNo);done=true;dead=true;kill();reject({code:only&&sawNo?'noroom':'timeout'});}},only?34000:24000);
- if(only)setTimeout(()=>{if(!done&&sawNo){p2pLog('방장을 찾지 못함');done=true;dead=true;kill();reject({code:'noroom'});}},14000);
+
  const ok=()=>{if(done)return;done=true;clearTimeout(to);
   kaT=setInterval(()=>{const now=Date.now();recon();if(document.hidden){for(const l of [...lastIn.keys()])lastIn.set(l,now);} /* 내 탭이 뒤에 있으면 타이머가 느려져서 끊김 판정을 미뤄요 */
    if(isHub){for(const [l,c] of [...conns]){send(c,{t:'k'});if(now-(lastIn.get(l)||now)>25000)drop(l);}}
@@ -2847,24 +2855,54 @@ function p2pJoin(hubId,only){return p2pLib().then(Peer=>new Promise((resolve,rej
  const asHub=()=>{if(done)return;peer=new Peer(hubId,opts);
   peer.on('open',()=>{if(done)return;p2pLog('신호 서버 연결됨 · 방장 자리 잡음');isHub=true;me='0';table.set(me,{});ok();});
   peer.on('connection',c=>{const l='1'+c.peer;
-   c.on('open',()=>{if(dead){try{c.close();}catch(e){}return;}conns.set(l,c);lastIn.set(l,Date.now());if(!table.has(l))table.set(l,{});send(c,{t:'hi',you:l,all:[...table]});bcast({t:'j',l},l);emit([{peer:l}],[]);});
-   c.on('data',m=>{lastIn.set(l,Date.now());if(!m||typeof m!=='object')return;if(m.t==='p'&&m.p&&typeof m.p==='object'&&conns.has(l)){merge(l,m.p);bcast({t:'p',l,p:m.p},l);emit();}});
-   c.on('close',()=>drop(l));c.on('error',()=>drop(l));});
-  peer.on('error',e=>{const t=e&&e.type;p2pLog('오류(방장 시도): '+t);if(t==='unavailable-id'&&!done){try{peer.destroy();}catch(_){}asGuest();}else if(!done&&t!=='peer-unavailable'){done=true;dead=true;kill();reject({code:t||'error'});}});
+   c.on('open',()=>{if(dead){try{c.close();}catch(e){}return;}const previous=conns.get(l);conns.set(l,c);if(previous&&previous!==c)previous.close();lastIn.set(l,Date.now());if(!table.has(l))table.set(l,{});send(c,{t:'hi',you:l,all:[...table]});bcast({t:'j',l},l);emit([{peer:l}],[]);});
+   c.on('data',m=>{if(dead||conns.get(l)!==c)return;lastIn.set(l,Date.now());if(!m||typeof m!=='object')return;if(m.t==='p'&&m.p&&typeof m.p==='object'&&conns.has(l)){merge(l,m.p);bcast({t:'p',l,p:m.p},l);emit();}});
+   c.on('close',()=>drop(l,c));c.on('error',()=>drop(l,c));});
+  peer.on('error',e=>{const t=e&&e.type;p2pLog('오류(방장 시도): '+t);if(t==='unavailable-id'&&quick&&!done){try{peer.destroy();}catch(_){}asGuest();}else if(!done&&t!=='peer-unavailable'){done=true;dead=true;kill();reject({code:t||'error'});}});
   peer.on('disconnected',()=>{setTimeout(recon,800);});};
- const asGuest=()=>{if(done)return;peer=new Peer(undefined,opts);
-  let tries=0,redial=0;const dial=()=>{if(done||dead)return;const c=peer.connect(hubId,{reliable:true,serialization:'json'});hub=c;
-   setTimeout(()=>{try{const pc=c.peerConnection;if(pc)pc.addEventListener('iceconnectionstatechange',()=>p2pLog('연결 상태: '+pc.iceConnectionState));}catch(e){}},50);
-   setTimeout(()=>{if(!done&&!dead&&hub===c){p2pLog('8초 동안 연결 안 됨 · 다시 시도('+(redial+1)+')');try{c.close();}catch(e){}if(++redial<4)dial();}},8000);
-   c.on('data',m=>{lastIn.set('h',Date.now());if(!m||typeof m!=='object')return;
-    if(m.t==='hi'&&Array.isArray(m.all)){p2pLog('방장과 직접 연결됨');me=String(m.you);table.clear();for(const e of m.all)if(Array.isArray(e)&&e[1]&&typeof e[1]==='object')table.set(String(e[0]),e[1]);if(!table.has(me))table.set(me,{});ok();emit();}
+ const asGuest=()=>{if(done)return;peer=new Peer(globalThis.crypto?.randomUUID?.()||undefined,opts);
+  let attempts=0, retryTimer=0;
+  const retry = (connection, delay) => {
+   if(done||dead||hub!==connection)return;
+   hub=null;
+   if(connection)connection.close();
+   clearTimeout(retryTimer);
+   retryTimer=setTimeout(dial,delay);
+  };
+  const dial=()=>{
+   if(done||dead||hub)return;
+   attempts++;
+   const c=peer.connect(hubId,{reliable:true,serialization:'binary'});
+   if(!c)return;
+   hub=c;
+   const pc=c.peerConnection;
+   if(pc)pc.addEventListener('iceconnectionstatechange',()=>{
+    if(hub!==c||dead)return;
+    p2pLog('연결 상태: '+pc.iceConnectionState);
+    if(pc.iceConnectionState==='failed'&&!done)retry(c,400);
+   });
+   // Let the current ICE negotiation finish before replacing it.
+   setTimeout(()=>retry(c,300),16000);
+   c.on('data',m=>{if(dead||hub!==c||!m||typeof m!=='object')return;lastIn.set('h',Date.now());
+    if(m.t==='hi'&&Array.isArray(m.all)){sawNo=false;p2pLog('방장과 직접 연결됨');me=String(m.you);table.clear();for(const e of m.all)if(Array.isArray(e)&&e[1]&&typeof e[1]==='object')table.set(String(e[0]),e[1]);if(!table.has(me))table.set(me,{});ok();emit();}
     else if(m.t==='p'&&m.p&&typeof m.p==='object'){merge(String(m.l),m.p);emit();}
     else if(m.t==='j'){const l=String(m.l);if(!table.has(l))table.set(l,{});emit([{peer:l}],[]);}
     else if(m.t==='x'){const l=String(m.l);if(table.delete(l))emit([],[{peer:l}]);}});
-   c.on('close',()=>{if(done)fail('unavailable');});c.on('error',()=>{if(done)fail('unavailable');});};peer.on('open',()=>{p2pLog('신호 서버 연결됨 · 방장 찾는 중');dial();});
-  peer.on('error',e=>{const t=e&&e.type;p2pLog('오류(참가): '+t);if(done)return;
-   if(t==='peer-unavailable'){sawNo=true;if(only){ /* 코드로 들어가는 사람은 절대 혼자 새 방을 만들지 않고, 방장을 계속 찾아봐요 */if(++tries>=10){done=true;dead=true;kill();reject({code:'noroom'});}else setTimeout(dial,1500);}else{try{peer.destroy();}catch(_){}setTimeout(asHub,300+Math.random()*900);}} /* 방장 자리가 방금 비었어요: 다시 잡아 봐요 */
-   else{done=true;dead=true;kill();reject({code:t||'error'});}});
+   const closed=()=>{if(hub!==c||dead)return;if(done)fail('unavailable');else retry(c,800);};
+   c.on('close',closed);c.on('error',closed);
+  };
+  peer.on('open',()=>{p2pLog('신호 서버 연결됨 · 방장 찾는 중');dial();});
+  peer.on('error',e=>{
+   const type=e&&e.type;
+   p2pLog('오류(참가): '+type);
+   if(done||dead)return;
+   if(type==='peer-unavailable'){
+    sawNo=true;
+    if(quick){clearTimeout(retryTimer);const old=hub;hub=null;if(old)old.close();peer.destroy();setTimeout(asHub,400+Math.random()*600);return;}
+    if(attempts<4){retry(hub,1000);return;}
+   }
+   done=true;dead=true;kill();reject({code:type==='peer-unavailable'?'noroom':type||'error'});
+  });
   peer.on('disconnected',()=>{setTimeout(recon,800);});};
  only?asGuest():asHub(); /* 코드로 들어가는 사람은 방장 자리를 잡지 않고 바로 방장을 찾아가요 */
 }));}
@@ -2913,19 +2951,25 @@ function netBlockedText(){ // 멀티가 막힌 이유를 정확히
  return '지금은 혼자 하기만 돼요. '+why+' [진단: 방='+(c||'없음')+' · 계정='+(NET.me?(known?'확인됨':'미확인'):'없음')+']';}
 function netHelpMode(){const hp=$('#mpHelp');if(!hp)return;const ol=hp.querySelector('ol'),pp=hp.querySelector('p');
  if(NET.mode==='p2p'){if(ol)ol.innerHTML='<li>한 명이 <b>[코드 만들기]</b>를 눌러요. 나온 <b>5글자 코드</b>를 카톡 등으로 친구에게 보내요.</li><li>친구는 <b>같은 게임 링크</b>를 열고 <b>받은 코드</b>를 입력한 뒤 <b>[참가]</b>를 눌러요. 로그인도 가입도 필요 없어요.</li><li>모이면 호스트가 [멀티 출발]을 눌러 시작해요. 참가자는 차를 골라요.</li>';
-  if(pp)pp.textContent='기기끼리 직접 연결해요. 학교·회사 와이파이에서 안 되면 휴대폰 데이터로 해 보세요. 두 사람이 꼭 같은 주소의 게임 링크를 열어야 해요.';} else if(pp)pp.textContent='멀티 칸에 ‘내 계정: … ✓’가 보이면 연결된 거예요. ‘혼자 하기만 돼요’가 보이면 claude.ai가 이 계정을 아직 초대받은 사람으로 보지 않는 거예요(링크만 받았거나 로그인하지 않은 사람은 게임은 열려도 멀티는 안 돼요). 이건 claude.ai 보안 규칙이라 게임에서 바꿀 수 없어요. 누구나 링크만으로 같이 하려면 게임 사이트(itch.io 등)에 올린 링크를 써요. 혼자 하고 싶으면 [혼자 하기]로 자동 매칭을 꺼요.';}
+  if(pp)pp.textContent='두 사람 모두 같은 게임 링크를 열어 주세요. 기기끼리 직접 연결하므로 연결 대기가 계속되면 한쪽에서 다른 와이파이나 모바일 데이터로 다시 참가해 주세요.';} else if(pp)pp.textContent='멀티 칸에 ‘내 계정: … ✓’가 보이면 연결된 거예요. ‘혼자 하기만 돼요’가 보이면 claude.ai가 이 계정을 아직 초대받은 사람으로 보지 않는 거예요(링크만 받았거나 로그인하지 않은 사람은 게임은 열려도 멀티는 안 돼요). 이건 claude.ai 보안 규칙이라 게임에서 바꿀 수 없어요. 누구나 링크만으로 같이 하려면 게임 사이트(itch.io 등)에 올린 링크를 써요. 혼자 하고 싶으면 [혼자 하기]로 자동 매칭을 꺼요.';}
 addEventListener('pagehide',()=>{try{if(NET.rm)NET.rm.leave();}catch(e){}}); /* 창을 닫으면 바로 방에서 나가요: 남은 사람이 곧바로 새 호스트를 정해요 */
 function netMsg(t){NET.msg=t||'';const m=$('#mpMsg');if(m)m.textContent=NET.msg;}
 function netCodeGen(){const A='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s;}
 async function netJoin(code,host){
+ if(NET.joining||NET.rm)return;
  if(!NET.room){netMsg('이 화면에서는 멀티를 쓸 수 없어요');return;}
  code=String(code||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);if(code.length<3){netMsg('초대코드를 확인해 주세요');return;}
- netMsg('방에 들어가는 중…');
- try{const rm=await NET.room.join('sr-'+code,NET.mode==='p2p'?{only:!host&&!NET.quick}:undefined);NET.rm=rm;NET.code=code;NET.role=host?'host':'guest';NET.inputs={};NET.goId='';NET.hostPeer='';
-  rm.onPeers(netPeers,e=>{if(NET.rm!==rm)return;const wasQ=NET.quick;netAbort('연결이 끊겼어요');netLeave();if(wasQ&&NET.auto)setTimeout(()=>{if(NET.auto&&!NET.rm)netQuick();},700+Math.random()*1500);});
+ NET.joining=true;netUI();netMsg(host?'초대방을 만드는 중…':'방장을 찾는 중…');
+ try{const rm=await NET.room.join('sr-'+code,NET.mode==='p2p'?{only:!host&&!NET.quick,quick:NET.quick}:undefined);NET.rm=rm;NET.code=code;NET.role=host?'host':'guest';NET.inputs={};NET.goId='';NET.hostPeer='';
+  rm.onPeers(ch=>{if(NET.rm===rm)netPeers(ch);},e=>{if(NET.rm!==rm)return;const wasQ=NET.quick;netAbort('연결이 끊겼어요');netLeave();if(wasQ&&NET.auto)setTimeout(()=>{if(NET.auto&&!NET.rm)netQuick();},700+Math.random()*1500);});
   await netPresence({go:null,snap:null});netMsg('');netUI();netLobbySync();}
- catch(e){NET.rm=null;NET.role=null;NET.quick=false;netMsg(e&&e.code==='not_permitted'?'방에 들어갈 권한이 없어요. 게임 주인에게 이메일 초대를 받아야 해요 (아래 ‘멀티 하는 법’)':e&&e.code==='nolib'?'연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요':e&&e.code==='noroom'?'그 코드의 방을 못 찾았어요. 코드를 다시 확인하고, 방장이 게임 화면을 켜 둔 상태인지 확인해 주세요':NET.mode==='p2p'?'연결하지 못했어요. 잠시 뒤 다시 해 보세요 (학교·회사 와이파이라면 휴대폰 데이터로 해 보세요)':'방에 들어가지 못했어요. 잠시 뒤 다시 해 보세요');netUI();}}
-async function netQuick(){if(NET.rm&&NET.quick)return;if(NET.busyJoin&&Date.now()-(NET.busyAt||0)<22000)return;if(NET.rm)await netLeave();NET.quick=true;NET.qT=0;NET.busyJoin=true;NET.busyAt=Date.now();const myAt=NET.busyAt;try{await Promise.race([netJoin('quick',false),new Promise(r=>setTimeout(r,22000))]);}finally{if(NET.busyAt===myAt)NET.busyJoin=false;}
+ catch(e){const opened=NET.rm;NET.rm=null;if(opened)await opened.leave().catch(()=>{});NET.role=null;NET.quick=false;netMsg(e&&e.code==='unavailable-id'?'이미 사용 중인 코드예요. 코드 만들기를 다시 눌러 주세요':e&&e.code==='not_permitted'?'방에 들어갈 권한이 없어요. 게임 주인에게 이메일 초대를 받아야 해요 (아래 ‘멀티 하는 법’)':e&&e.code==='nolib'?'연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요':e&&e.code==='noroom'?'그 코드의 방을 못 찾았어요. 코드를 다시 확인하고, 방장이 게임 화면을 켜 둔 상태인지 확인해 주세요':NET.mode==='p2p'?'연결하지 못했어요. 잠시 뒤 다시 해 보세요 (학교·회사 와이파이라면 휴대폰 데이터로 해 보세요)':'방에 들어가지 못했어요. 잠시 뒤 다시 해 보세요');}
+ finally{NET.joining=false;netUI();}}
+async function netQuick(){
+ if(NET.joining||NET.busyJoin||(NET.rm&&NET.quick))return;
+ NET.busyJoin=true;
+ try{if(NET.rm)await netLeave();NET.quick=true;NET.qT=0;await netJoin('quick',false);}
+ finally{NET.busyJoin=false;}
  if(!NET.rm){NET.qTry=(NET.qTry||0)+1;if(NET.auto&&NET.mode==='p2p'&&NET.qTry<40){netMsg('같이 할 사람을 찾는 중… (연결 다시 시도 '+NET.qTry+')');setTimeout(()=>{if(NET.auto&&!NET.rm)netQuick();},2500+Math.random()*2000);}return;}NET.qTry=0;clearInterval(NET.qTimer);NET.qTimer=setInterval(netQuickCheck,500);}
 function netQuickCheck(){ // 빠른 매칭: 호스트가 없으면 이름순 첫 사람이 호스트, 둘이면 한 명만 남겨요
  if(!NET.quick||!NET.rm||NET.racing)return;const ps=NET.rm.peers(),me=ps.find(p=>p.sameTab);if(me)NET.myPeer=me.peer;if(!NET.myPeer)return;
@@ -2933,7 +2977,7 @@ function netQuickCheck(){ // 빠른 매칭: 호스트가 없으면 이름순 첫
  if(NET.role==='guest'&&!hosts.length){NET.qT=(NET.qT||0)+1;const all=ps.filter(p=>p.sameTab||(p.presence&&p.presence.r==='g')).map(p=>p.peer).sort();if(NET.qT>=6&&all[0]===NET.myPeer){NET.role='host';netPresence({go:null,snap:null});netMsg('');netUI();}}
  else if(NET.role==='host'&&hosts.length>1&&hosts[0]!==NET.myPeer){NET.role='guest';netPresence({go:null,snap:null});netUI();}
  if(hosts.length)NET.qT=0;}
-async function netLeave(){setTimeout(netLobbySync,0);NET.quick=false;clearInterval(NET.qTimer);const rm=NET.rm;NET.rm=null;NET.role=null;NET.code='';NET.racing=false;NET.guest=false;NET.hosting=false;NET.inputs={};if(rm){try{await rm.leave();}catch(e){}}netUI();try{refresh();}catch(e){}}
+async function netLeave(){clearInterval(hiddenHostClock);setTimeout(netLobbySync,0);NET.quick=false;clearInterval(NET.qTimer);const rm=NET.rm;NET.rm=null;NET.role=null;NET.code='';NET.racing=false;NET.guest=false;NET.hosting=false;NET.inputs={};NET.knownG.clear();NET.myPeer='';NET.hostPeer='';NET.snap=null;if(rm){try{await rm.leave();}catch(e){}}netUI();try{refresh();}catch(e){}}
 function netPresence(extra){if(!NET.rm)return Promise.resolve();
  const base={r:NET.role==='host'?'h':'g',n:NET.nick.slice(0,12),car:sel.car,as:sel.assist!=='off'?1:0};
  base.tm=NET.tm==null?-1:NET.tm;base.busy=(!NET.racing&&$('#menu').hidden)?1:0;
@@ -2950,7 +2994,7 @@ function netPeers(ch){
 function netOnHost(pr){ // 참가자: 호스트가 보낸 것 받기
  if(pr.go&&pr.go.id&&pr.go.id!==NET.goId){NET.goId=pr.go.id;netStartGuest(pr.go);}
  else if(!pr.go&&NET.racing&&NET.guest){netAbort('호스트가 경기를 끝냈어요');}
- if(pr.snap&&NET.racing&&NET.guest){if(pr.snap!==NET.snap){const t0=pr.snap.ak&&pr.snap.ak[NET.myPeer];if(t0){const r=performance.now()-t0;if(r>0&&r<2000)NET.rtt=NET.rtt?NET.rtt*.85+r*.15:r;}}NET.snap=pr.snap;NET.snapAt=performance.now();}
+ if(pr.snap&&NET.racing&&NET.guest){if(pr.snap!==NET.snap){const t0=pr.snap.ak&&pr.snap.ak[NET.myPeer];if(t0){const r=performance.now()-t0;if(r>0&&r<2000)NET.rtt=NET.rtt?NET.rtt*.85+r*.15:r;}NET.snap=pr.snap;NET.snapAt=performance.now();}}
  NET.lob=pr.lob||null;
  if(NET.quick&&!NET.racing&&$('#menu').hidden&&!demo&&pr.cd&&pr.cd!==NET.cdSeen&&(pr.cd===10||pr.cd===5||pr.cd===3)){NET.cdSeen=pr.cd;toast('⏱ '+pr.cd+'초 뒤 같이 달리기 시작!','#31e0ff',true);}}
 function netSlots(humans,NC,aiTeams){ // 사람 + AI를 출발 자리에 배치 (시간·속도 스킬 차는 뒤쪽, 싱글과 같은 규칙)
@@ -2972,23 +3016,25 @@ function netStartHost(){
   aiTeams=[];for(let t=0;t<nt;t++)for(let k=cnt[t];k<per;k++)aiTeams.push(t);shuffle(aiTeams);}
  const slots=netSlots(humans,NC,aiTeams);
  const goCfg={id:Math.random().toString(36).slice(2,9),lm:OPT.lapMul,map:curMap(),diff:sel.diff,mode:sel.mode,team:g20?'g20':nt?mode:'solo',s:slots.map(e=>[e.d,e.who,e.n,e.team==null?-1:e.team])};
+ for(const input of Object.values(NET.inputs)){input.fs=0;input.inp=[0,0,0];}
  NET.racing=true;NET.hosting=true;NET.guest=false;NET.evq=[];NET.evId=0;NET.lastSend=0;NET.uid=0;
  go({lm:goCfg.lm,map:goCfg.map,diff:goCfg.diff,demo:false,mode:goCfg.mode,team:goCfg.team,assist:sel.assist,fixed:slots.map(e=>({d:e.d,me:e.who==='h',remote:e.who&&e.who!=='h'?e.who:null,nick:e.n,team:e.team==null?-1:e.team}))});
- netPresence({go:goCfg,snap:null});}
+ syncHostClock();netPresence({go:goCfg,snap:null});}
 function netStartGuest(g){
  const mine=g.s.findIndex(x=>x[1]===NET.myPeer);if(mine<0){netMsg('지금 경기 중이에요. 다음 경기부터 함께해요');return;}
- NET.racing=true;NET.guest=true;NET.hosting=false;NET.objs={p:new Map(),z:new Map(),e:new Map()};NET.lastEv=0;NET.snap=null;NET.fs=0;NET.resT=0;NET.lostT=0;NET.hpBand=3;
+ NET.racing=true;NET.guest=true;NET.hosting=false;NET.objs={p:new Map(),z:new Map(),e:new Map()};NET.lastEv=0;NET.snap=null;NET.fs=0;NET.lastInput=null;NET.inputAt=0;NET.resT=0;NET.lostT=0;NET.hpBand=3;
  go({lm:g.lm,map:g.map,diff:g.diff,demo:false,mode:g.mode,team:g.team,assist:sel.assist,fixed:g.s.map(x=>({d:x[0],me:x[1]===NET.myPeer,nick:x[2]||'',team:x[3]==null?-1:x[3]}))});}
 function netEndRace(){ // 로비로 돌아가기
- const was=NET.racing;NET.racing=false;NET.guest=false;
+ const was=NET.racing;NET.racing=false;syncHostClock();NET.guest=false;
  if(NET.hosting){NET.hosting=false;netPresence({go:null,snap:null});}else if(was&&NET.rm)netPresence({inp:null,fs:null});}
-function netAbort(msg){if(!NET.racing){netMsg(msg);return;}NET.racing=false;NET.guest=false;NET.hosting=false;toast(msg,'#ff3b4f',true);
+function netAbort(msg){clearInterval(hiddenHostClock);if(!NET.racing){netMsg(msg);return;}NET.racing=false;NET.guest=false;NET.hosting=false;toast(msg,'#ff3b4f',true);
  setTimeout(()=>{$('#result').hidden=true;$('#pause').hidden=true;$('#menu').hidden=false;state='menu';startDemo(curMap());touchEl.hidden=true;netMsg(msg);netUI();try{refresh();}catch(e){}},1600);}
 // --- 호스트: 조작 받기 + 경기 상태 보내기(초당 20번) ---
 function netRemoteInput(c){const I=NET.inputs[c.remote];if(!I||!I.inp)return {thr:0,brake:false,str:0};c.assist=!!I.as;return {thr:I.inp[0]?1:0,brake:!!I.inp[1],str:clamp((+I.inp[2]||0)/100,-1,1)};}
 function netTakeFire(c){const I=NET.inputs[c.remote];if(!I)return false;if(c._fs===undefined){c._fs=I.fs;return false;}if(I.fs>c._fs){c._fs=I.fs;return true;}return false;}
 const ENC=new TextEncoder(),jb=s=>ENC.encode(s).length;
-function netPresRoom(){ // 내 presence(합친 것)가 4096바이트를 넘으면 조용히 거절돼요 → snap에 쓸 수 있는 바이트
+function netPresRoom(){
+ if(NET.mode==='p2p')return 64000; // 내 presence(합친 것)가 4096바이트를 넘으면 조용히 거절돼요 → snap에 쓸 수 있는 바이트
  let other=900;try{const me=NET.rm.peers().find(p=>p.sameTab);if(me){const o=Object.assign({},me.presence);delete o.snap;other=jb(JSON.stringify(o));}}catch(e){}
  return Math.max(1100,4096-other-48-(NET.pad||0));}
 function netSnap(maxB){const R=Math.round;maxB=maxB||3300;
@@ -3055,7 +3101,12 @@ function netClientStep(dt){
   const band=player.hp<=0?0:player.hp<=20?1:player.hp<=50?2:3;if(band<NET.hpBand){if(band===2)toast('차체 50 이하! 속도가 줄어요','#ffd23f');else if(band===1)toast('차체 위험! PIT에서 수리하세요','#ff3b4f',true);}NET.hpBand=band;
   const i=(player.finished||state==='count')?{thr:0,brake:false,str:0}:playerInput();
   if(consume('KeyE')&&state==='race'&&!player.finished){if(player.cd<=0&&!player.lanePit){NET.fs++;startCut(player,skillView(player));}else if(player.lanePit)toast('피트 안에선 스킬을 못 써요','#a9adbd');else toast('스킬 쿨 '+Math.ceil(player.cd)+'초 남음','#a9adbd');}
-  NET.rm.presence({inp:[i.thr,i.brake?1:0,Math.round(i.str*100)],fs:NET.fs,as:sel.assist!=='off'?1:0,t:Math.round(performance.now())}).catch(()=>{});
+  const now=performance.now(),steering=Math.round(i.str*100),assist=sel.assist!=='off';
+  const inputKey=[i.thr,!!i.brake,steering,NET.fs,assist].join('/');
+  if((inputKey!==NET.lastInput&&now-(NET.inputAt||0)>=30)||now-(NET.inputAt||0)>=250){
+   NET.lastInput=inputKey;NET.inputAt=now;
+   NET.rm.presence({inp:[i.thr,i.brake?1:0,steering],fs:NET.fs,as:assist?1:0,t:Math.round(now)}).catch(()=>{});
+  }
   if(NET.pt&&player._pred&&state==='race'&&!player.finished){updateCar(player,dt*SPD,i);const t=NET.pt,e=Math.hypot(t.x-player.x,t.y-player.y);
    if(e>260){player.x=t.x;player.y=t.y;player.a=t.a;player.vx=t.vx;player.vy=t.vy;}
    else{const k=1-Math.exp(-dt*(e>60?6:3.5));player.x+=(t.x-player.x)*k;player.y+=(t.y-player.y)*k;player.a+=angDiff(player.a,t.a)*k;player.vx+=(t.vx-player.vx)*k*.6;player.vy+=(t.vy-player.vy)*k*.6;}}
@@ -3078,7 +3129,8 @@ function netUI(){const el=$('#mp');if(!el)return;
  if(rb)rb.hidden=true;
  if(wh){let t='';if(NET.mode==='claude'){let g=false,cn=false;try{const mp=NET.room.peers().find(p=>p.sameTab);g=!!(mp&&mp.guest);cn=!!NET.room.connected();}catch(e){}
    t='내 계정: '+(NET.me&&NET.me.owner?'게임 주인':g?'초대 손님':'확인됨')+(NET.me&&NET.me.name?' ('+NET.me.name+')':'')+' ✓ · 방 '+(cn?'연결됨':'연결 중…');}
-  else t='직접 연결 방식으로 접속했어요';wh.textContent=t;wh.hidden=!t;}
+  else t=NET.rm?'초대방에 연결됐어요':'초대코드로 직접 연결할 수 있어요';wh.textContent=t;wh.hidden=!t;}
+ for(const id of ['mpCreate','mpJoin','mpQuick'])$('#'+id).disabled=!!NET.joining;
  const inRoom=!!NET.rm;out.hidden=inRoom;inn.hidden=!inRoom;$('#mpNick').value=NET.nick;
  st.textContent=inRoom?(NET.role==='host'?'호스트':'참가자'):(NET.auto?'':'자동 매칭 꺼짐');
  if(!inRoom){netMsg(NET.msg);return;}
